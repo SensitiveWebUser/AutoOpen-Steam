@@ -36,7 +36,7 @@
   "devDependencies": {
     "@types/chrome": "^0.1.27",
     "@types/node": "^24.9.2",
-    "esbuild": "^0.25.11",
+    "esbuild": "^0.28.1",
     "husky": "^9.1.7",
     "oxlint": "^1.25.0",
     "prettier": "^3.6.2",
