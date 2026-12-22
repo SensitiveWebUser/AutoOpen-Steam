@@ -1,133 +1,110 @@
-(() => {
-  const CONSTANTS = {
-    URL_PARAM_ID: 'id',
-    STORAGE_KEY_PREFERENCE: 'defaultPreference',
-    DEFAULT_PREFERENCE: 'ask' as PreferenceOption,
-    STEAM_PROTOCOL_URL: 'steam://url/CommunityFilePage',
-    BUTTON_ID: 'autoopen-steam-button',
-    BUTTON_CLASS: 'autoopen-steam-btn',
-    BUTTON_CONTAINER_CLASS: 'autoopen-steam-container',
-    BUTTON_TEXT: 'Open in Desktop App',
-    SELECTOR_TARGET_CONTAINER: '.workshopItemDetailsHeader',
-    SELECTOR_SUBSCRIBE_BUTTON: '.btn_green_steamui, .general_btn.subscribe',
-    INIT_FLAG: '__autoOpenSteamInitialized',
-    ID_VALIDATION_REGEX: /^\d+$/,
-  } as const;
+import { getPreference, onPreferenceChanged } from './preferences';
+import type { PreferenceOption } from './types';
 
-  function getWorkshopId(): string | null {
-    const urlParams = new URLSearchParams(window.location.search);
-    const id = urlParams.get(CONSTANTS.URL_PARAM_ID);
-    return id && CONSTANTS.ID_VALIDATION_REGEX.test(id) ? id : null;
-  }
+const CONSTANTS = {
+  URL_PARAM_ID: 'id',
+  STEAM_PROTOCOL_URL: 'steam://url/CommunityFilePage',
+  BUTTON_CLASS: 'autoopen-steam-btn',
+  BUTTON_CONTAINER_CLASS: 'autoopen-steam-container',
+  BUTTON_FLOATING_CLASS: 'autoopen-steam-floating',
+  BUTTON_TEXT: 'Open in Desktop App',
+  SELECTOR_ITEM_HEADER: '.workshopItemDetailsHeader',
+  SELECTOR_ITEM_TITLE: '.workshopItemTitle',
+  ID_VALIDATION_REGEX: /^\d+$/,
+  // The tabs of an item carry its ID in the path: /filedetails/changelog/123
+  TAB_PATH_REGEX: /\/filedetails\/(?:discussions?|comments|changelog)\/(\d+)(?:\/|$)/,
+} as const;
 
-  async function getPreference(): Promise<PreferenceOption> {
-    return new Promise((resolve) => {
-      chrome.storage.sync.get([CONSTANTS.STORAGE_KEY_PREFERENCE], (result) => {
-        resolve(
-          (result[CONSTANTS.STORAGE_KEY_PREFERENCE] as PreferenceOption) ||
-            CONSTANTS.DEFAULT_PREFERENCE
-        );
-      });
-    });
-  }
+function getWorkshopId(): string | null {
+  const { pathname, search } = window.location;
+  const id =
+    new URLSearchParams(search).get(CONSTANTS.URL_PARAM_ID) ??
+    CONSTANTS.TAB_PATH_REGEX.exec(pathname)?.[1];
+  return id && CONSTANTS.ID_VALIDATION_REGEX.test(id) ? id : null;
+}
 
-  function openInSteamApp(workshopId: string): void {
+function openInSteamApp(): void {
+  const workshopId = getWorkshopId();
+  if (workshopId) {
     window.location.href = `${CONSTANTS.STEAM_PROTOCOL_URL}/${workshopId}`;
   }
+}
 
-  function createButton(workshopId: string): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.id = CONSTANTS.BUTTON_ID;
-    button.className = CONSTANTS.BUTTON_CLASS;
-    button.textContent = CONSTANTS.BUTTON_TEXT;
-    button.type = 'button';
-    button.addEventListener('click', () => openInSteamApp(workshopId));
-    return button;
+function createButton(): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.className = CONSTANTS.BUTTON_CLASS;
+  button.textContent = CONSTANTS.BUTTON_TEXT;
+  button.type = 'button';
+  button.addEventListener('click', openInSteamApp);
+  return button;
+}
+
+const button = createButton();
+const container = document.createElement('div');
+container.className = CONSTANTS.BUTTON_CONTAINER_CLASS;
+
+function placeButton(): void {
+  const isFloating = container.classList.contains(CONSTANTS.BUTTON_FLOATING_CLASS);
+  if ((button.isConnected && !isFloating) || !getWorkshopId()) {
+    return;
   }
 
-  function createButtonContainer(button: HTMLButtonElement): HTMLDivElement {
-    const container = document.createElement('div');
-    container.className = CONSTANTS.BUTTON_CONTAINER_CLASS;
-    container.appendChild(button);
-    return container;
+  const header = document.querySelector(CONSTANTS.SELECTOR_ITEM_HEADER);
+  const title = document.querySelector(CONSTANTS.SELECTOR_ITEM_TITLE);
+  const hasPlaceOnPage = Boolean(header ?? title);
+  if (button.isConnected && !hasPlaceOnPage) {
+    return;
   }
 
-  function insertButtonIntoDOM(
-    buttonContainer: HTMLDivElement,
-    targetContainer: HTMLElement
-  ): void {
-    const subscribeButton = targetContainer.querySelector(CONSTANTS.SELECTOR_SUBSCRIBE_BUTTON);
-    if (subscribeButton?.parentElement) {
-      subscribeButton.parentElement.insertBefore(buttonContainer, subscribeButton.nextSibling);
-    } else {
-      targetContainer.insertBefore(buttonContainer, targetContainer.firstChild);
-    }
-  }
-
-  function injectButton(workshopId: string): void {
-    if (document.getElementById(CONSTANTS.BUTTON_ID)) {
-      return;
-    }
-
-    const targetContainer = document.querySelector<HTMLElement>(
-      CONSTANTS.SELECTOR_TARGET_CONTAINER
-    );
-    if (!targetContainer) {
-      return;
-    }
-
-    const button = createButton(workshopId);
-    const buttonContainer = createButtonContainer(button);
-    insertButtonIntoDOM(buttonContainer, targetContainer);
-  }
-
-  function isAlreadyInitialized(): boolean {
-    return (window as any)[CONSTANTS.INIT_FLAG] === true;
-  }
-
-  function markAsInitialized(): void {
-    (window as any)[CONSTANTS.INIT_FLAG] = true;
-  }
-
-  function setupMutationObserver(): void {
-    const observer = new MutationObserver(() => {
-      if (!document.getElementById(CONSTANTS.BUTTON_ID)) {
-        const newId = getWorkshopId();
-        if (newId) {
-          injectButton(newId);
-        }
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-  }
-
-  const init = async (): Promise<void> => {
-    if (isAlreadyInitialized()) {
-      return;
-    }
-    markAsInitialized();
-
-    const workshopId = getWorkshopId();
-    if (!workshopId) {
-      return;
-    }
-
-    const preference = await getPreference();
-    if (preference === 'disabled') {
-      return;
-    }
-
-    if (preference === 'always') {
-      openInSteamApp(workshopId);
-    } else if (preference === 'ask') {
-      injectButton(workshopId);
-      setupMutationObserver();
-    }
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+  container.replaceChildren(button);
+  container.classList.toggle(CONSTANTS.BUTTON_FLOATING_CLASS, !hasPlaceOnPage);
+  if (header) {
+    header.prepend(container);
+  } else if (title) {
+    title.before(container);
   } else {
-    init();
+    document.body.append(container);
   }
-})();
+}
+
+const observer = new MutationObserver(placeButton);
+
+function showButton(): void {
+  placeButton();
+  observer.observe(document.body, { childList: true, subtree: true });
+}
+
+function hideButton(): void {
+  observer.disconnect();
+  container.remove();
+}
+
+// 'always' is left for the next page load, so changing it never launches Steam from open tabs.
+function applyPreferenceChange(preference: PreferenceOption): void {
+  if (preference === 'ask') {
+    showButton();
+  } else if (preference === 'disabled') {
+    hideButton();
+  }
+}
+
+async function init(): Promise<void> {
+  if (window.__autoOpenSteamInitialized) {
+    return;
+  }
+  window.__autoOpenSteamInitialized = true;
+
+  if (!getWorkshopId()) {
+    return;
+  }
+
+  const preference = await getPreference();
+  if (preference === 'always') {
+    openInSteamApp();
+  } else if (preference === 'ask') {
+    showButton();
+  }
+  onPreferenceChanged(applyPreferenceChange);
+}
+
+void init();

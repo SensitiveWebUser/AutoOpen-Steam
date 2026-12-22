@@ -1,4 +1,4 @@
-# AutoOpen Steam
+# Auto Open Steam
 
 [![CI](https://github.com/SensitiveWebUser/AutoOpen-Steam/actions/workflows/ci.yml/badge.svg)](https://github.com/SensitiveWebUser/AutoOpen-Steam/actions/workflows/ci.yml)
 [![Release](https://github.com/SensitiveWebUser/AutoOpen-Steam/actions/workflows/release.yml/badge.svg)](https://github.com/SensitiveWebUser/AutoOpen-Steam/actions/workflows/release.yml)
@@ -9,18 +9,22 @@ A lightweight Chromium extension that adds an "Open in Desktop App" button to St
 
 ## Features
 
-- 🚀 Automatically adds "Open in Desktop App" button on Steam Workshop pages
+- 🚀 Adds an "Open in Desktop App" button on Steam Workshop pages
 - ⚙️ Global preference settings (Always open, Ask, or Disabled)
 - 🎨 Styled to match Steam's native blue button from store pages
 - 📦 Built with TypeScript, bundled to minified JavaScript
 - ✨ Clean code with oxlint and prettier
-- ♿ ARIA labels and accessibility support
+- ♿ Keyboard support and an accessible settings popup
 - 🔄 Automated versioning and GitHub Actions CI/CD
 - 📦 Production-ready packaging system
 
 ## Installation
 
-### From Release (Recommended)
+### From the Chrome Web Store (Recommended)
+
+Install [Auto Open Steam](https://chromewebstore.google.com/detail/auto-open-steam/pbhpdfncdeokdbkkjcgfgibohfcngpcl) in Chrome, Brave, Edge or another Chromium browser.
+
+### From Release
 
 1. Download the latest `autoopen-steam-v*.zip` from [Releases](../../releases)
 2. Extract the ZIP file
@@ -35,12 +39,12 @@ A lightweight Chromium extension that adds an "Open in Desktop App" button to St
    ```bash
    git clone https://github.com/SensitiveWebUser/AutoOpen-Steam.git
    cd AutoOpen-Steam
-   pnpm install
+   bun install
    ```
 
 2. **Build the extension:**
    ```bash
-   pnpm run build
+   bun run build
    ```
 
 3. **Load in Chrome/Edge:**
@@ -51,14 +55,14 @@ A lightweight Chromium extension that adds an "Open in Desktop App" button to St
 
 ## Usage
 
-1. Visit any Steam Workshop page (e.g., `steamcommunity.com/sharedfiles/filedetails/?id=...`)
+1. Visit any Steam Workshop item page (e.g., `steamcommunity.com/sharedfiles/filedetails/?id=...`)
 2. Look for the blue "Open in Desktop App" button
 3. Click to open the workshop item in Steam desktop app
-4. Configure default behavior via the extension icon in your browser toolbar
+4. Configure the default behavior via the extension icon in your browser toolbar
 
 ## Configuration Options
 
-- **Show Button (Ask Each Time)** - Shows button on every workshop page (default)
+- **Show Button (Ask Each Time)** - Shows button on every workshop item page (default)
 - **Always Open in Desktop App** - Automatically opens workshop items in Steam
 - **Disabled** - Extension does nothing (completely disabled)
 
@@ -66,45 +70,48 @@ A lightweight Chromium extension that adds an "Open in Desktop App" button to St
 
 ### Prerequisites
 
-- Node.js 20+
-- pnpm 9+
+- [Bun](https://bun.sh/) 1.5+
+- `zip` for `bun run package` on Linux and macOS (Windows uses PowerShell)
 
 ### Scripts
 
-- `pnpm run build` - Build development version with sourcemaps
-- `pnpm run build:prod` - Build production version (minified)
-- `pnpm run watch` - Watch mode for development
-- `pnpm run lint` - Run oxlint
-- `pnpm run format` - Format code with prettier
-- `pnpm run format:check` - Check code formatting
-- `pnpm run clean` - Clean dist directory
-- `pnpm run package` - Package extension as ZIP for distribution
+- `bun run build` - Build development version with sourcemaps
+- `bun run build:prod` - Build production version (minified)
+- `bun run watch` - Watch mode for development
+- `bun run lint` - Run oxlint
+- `bun run typecheck` - Type-check with TypeScript
+- `bun run test` - Run the tests
+- `bun run format` - Format code with prettier
+- `bun run format:check` - Check code formatting
+- `bun run clean` - Clean dist directory
+- `bun run package` - Package `dist` as a ZIP in `releases` (run `build:prod` first)
 
 ### Version Management
 
 **Automatic versioning** via pre-commit hook:
-- Every commit with code changes automatically bumps the minor version
-- Version files (package.json, manifest.json) are synced and added to the commit
+- The hook runs lint, format and type checks and the tests, and blocks the commit if one fails
+- If they pass, it bumps the patch version
+- The new version is synced to `src/manifest.json`, and both version files are added to the commit
+- Checks and bump are skipped if only `package.json`, `src/manifest.json` or `bun.lock` are staged, or if the commit only deletes or renames files
 
 **Manual version control**:
 ```bash
-pnpm run version:patch  # 1.0.0 -> 1.0.1 (bug fixes)
-pnpm run version:minor  # 1.0.0 -> 1.1.0 (new features)
-pnpm run version:major  # 1.0.0 -> 2.0.0 (breaking changes)
+bun run version:patch  # 1.0.0 -> 1.0.1 (bug fixes)
+bun run version:minor  # 1.0.0 -> 1.1.0 (new features)
+bun run version:major  # 1.0.0 -> 2.0.0 (breaking changes)
 ```
+
+Commit a manual bump on its own. If other files are in the same commit, the hook adds a patch bump on top.
 
 ### Release Process
 
-The project uses automated versioning and releases:
+Version bumps happen locally, in the pre-commit hook. Releases are made by the GitHub Actions release workflow:
 
-1. **Automatic**: Every commit to `main` triggers a version bump and creates a release
-2. **Manual**: Use version scripts for specific bumps:
-   ```bash
-   pnpm run version:patch  # Bug fixes
-   pnpm run version:minor  # New features
-   pnpm run version:major  # Breaking changes
-   ```
-3. Push to `main` or create a tag to trigger GitHub Actions release workflow
+1. Commit your changes, with a manual version bump if you need one
+2. Push to `main` or push a `v*` tag (the workflow can also be run manually)
+3. The workflow runs the quality checks, builds and packages the extension, and publishes a GitHub release with the ZIP
+
+The release is tagged `v` plus the version in `package.json`, whatever the name of the pushed tag.
 
 ### Project Structure
 
@@ -113,19 +120,28 @@ src/
 ├── content.ts          # Content script injected into Steam pages
 ├── content.css         # Styles for injected button (Steam blue theme)
 ├── popup.ts            # Extension popup settings UI
-├── popup.html          # Popup HTML (with ARIA labels)
-├── popup.css           # Popup styles (with accessibility support)
+├── popup.html          # Popup HTML
+├── popup.css           # Popup styles (with high contrast and reduced motion rules)
+├── preferences.ts      # Reads and saves the preference
+├── types.ts            # Shared types
+├── global.d.ts         # Global type declarations
 ├── manifest.json       # Extension manifest (v3)
 └── icons/              # Extension icons
-    ├── icon16.svg
-    ├── icon48.svg
-    └── icon128.svg
+    ├── icon16.png
+    ├── icon32.png
+    ├── icon48.png
+    ├── icon128.png
+    └── StoreIcons/     # Store images (not included in the build)
+
+tests/                  # Automated tests
 
 scripts/
-├── package.js          # Packaging script for distribution
-└── version-bump.js     # Automatic version syncing
+├── package.ts          # Packaging script for distribution
+├── pre-commit.ts       # Pre-commit checks and version bump
+└── version-bump.ts     # Version syncing to manifest.json
 
 .github/workflows/
+├── quality.yml         # Reusable quality checks
 ├── ci.yml              # Continuous integration
 └── release.yml         # Automated releases
 ```
@@ -136,7 +152,7 @@ scripts/
 - **esbuild** - Fast bundler and minifier
 - **oxlint** - Fast linter
 - **prettier** - Code formatter
-- **pnpm** - Fast, disk space efficient package manager
+- **Bun** - Package manager and script runner
 - **GitHub Actions** - CI/CD automation
 - **Chrome Extension Manifest V3**
 
@@ -146,10 +162,10 @@ The extension uses the `steam://url/CommunityFilePage/[ID]` protocol to open wor
 
 ## Accessibility
 
-- Full ARIA labels for screen readers
-- Keyboard navigation support
-- High contrast mode support
-- Reduced motion support for animations
+- Semantic HTML with a labelled settings control
+- Save status announced to screen readers
+- Keyboard support for the button and the popup
+- High contrast and reduced motion support in the popup
 
 ## Future Plans
 
@@ -161,7 +177,7 @@ The extension uses the `steam://url/CommunityFilePage/[ID]` protocol to open wor
 
 ## License
 
-[MIT](LICENSE) © 2025 AutoOpen Steam Contributors
+[MIT](LICENSE) © 2025 Auto Open Steam Contributors
 
 ## Contributing
 

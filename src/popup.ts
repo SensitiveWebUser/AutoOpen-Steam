@@ -1,80 +1,71 @@
-type PreferenceOption = 'always' | 'disabled' | 'ask';
+import { getPreference, setPreference } from './preferences';
+import type { PreferenceOption } from './types';
 
 const CONSTANTS = {
-  STORAGE_KEY_PREFERENCE: 'defaultPreference',
-  DEFAULT_PREFERENCE: 'ask' as PreferenceOption,
   ELEMENT_ID_PREFERENCE_SELECT: 'preference',
   ELEMENT_ID_STATUS_MESSAGE: 'status-message',
   ELEMENT_ID_VERSION_NUMBER: 'version-number',
-  STATUS_MESSAGE_TEXT: 'Settings saved!',
+  STATUS_SAVED_TEXT: 'Settings saved!',
+  STATUS_SAVE_FAILED_TEXT: 'Could not save settings. Please try again.',
   STATUS_MESSAGE_DURATION_MS: 2000,
   CSS_CLASS_SHOW: 'show',
+  CSS_CLASS_ERROR: 'error',
   VERSION_PREFIX: 'v',
 } as const;
 
-function loadPreference(): void {
-  chrome.storage.sync.get([CONSTANTS.STORAGE_KEY_PREFERENCE], (result) => {
-    const preference =
-      (result[CONSTANTS.STORAGE_KEY_PREFERENCE] as PreferenceOption) ||
-      CONSTANTS.DEFAULT_PREFERENCE;
-    const selectElement = document.getElementById(
-      CONSTANTS.ELEMENT_ID_PREFERENCE_SELECT
-    ) as HTMLSelectElement | null;
-    if (selectElement) {
-      selectElement.value = preference;
-    }
-  });
+let statusTimeoutId: number | undefined;
+
+function clearStatus(statusElement: HTMLElement): void {
+  window.clearTimeout(statusTimeoutId);
+  statusElement.classList.remove(CONSTANTS.CSS_CLASS_SHOW, CONSTANTS.CSS_CLASS_ERROR);
+  statusElement.textContent = '';
 }
 
-function showStatusMessage(): void {
-  const statusElement = document.getElementById(CONSTANTS.ELEMENT_ID_STATUS_MESSAGE);
-  if (!statusElement) {
-    return;
-  }
-
-  statusElement.textContent = CONSTANTS.STATUS_MESSAGE_TEXT;
+function showSaved(statusElement: HTMLElement): void {
+  clearStatus(statusElement);
+  // Reading layout here lets the fade animation restart when the class is added back.
+  statusElement.getBoundingClientRect();
+  statusElement.textContent = CONSTANTS.STATUS_SAVED_TEXT;
   statusElement.classList.add(CONSTANTS.CSS_CLASS_SHOW);
-
-  setTimeout(() => {
-    statusElement.classList.remove(CONSTANTS.CSS_CLASS_SHOW);
-    statusElement.textContent = '';
-  }, CONSTANTS.STATUS_MESSAGE_DURATION_MS);
+  statusTimeoutId = window.setTimeout(
+    () => clearStatus(statusElement),
+    CONSTANTS.STATUS_MESSAGE_DURATION_MS
+  );
 }
 
-function savePreference(preference: PreferenceOption): void {
-  chrome.storage.sync.set({ [CONSTANTS.STORAGE_KEY_PREFERENCE]: preference }, () => {
-    showStatusMessage();
-  });
+function showSaveFailed(statusElement: HTMLElement): void {
+  clearStatus(statusElement);
+  statusElement.textContent = CONSTANTS.STATUS_SAVE_FAILED_TEXT;
+  statusElement.classList.add(CONSTANTS.CSS_CLASS_ERROR);
 }
 
-function displayVersion(): void {
-  const manifest = chrome.runtime.getManifest();
-  const versionElement = document.getElementById(CONSTANTS.ELEMENT_ID_VERSION_NUMBER);
-  if (versionElement) {
-    versionElement.textContent = `${CONSTANTS.VERSION_PREFIX}${manifest.version}`;
+async function savePreference(
+  preference: PreferenceOption,
+  statusElement: HTMLElement
+): Promise<void> {
+  try {
+    await setPreference(preference);
+    showSaved(statusElement);
+  } catch (error) {
+    console.error(CONSTANTS.STATUS_SAVE_FAILED_TEXT, error);
+    showSaveFailed(statusElement);
   }
 }
 
-function setupPreferenceChangeListener(): void {
+async function init(): Promise<void> {
   const selectElement = document.getElementById(
     CONSTANTS.ELEMENT_ID_PREFERENCE_SELECT
-  ) as HTMLSelectElement | null;
-  if (selectElement) {
-    selectElement.addEventListener('change', (event) => {
-      const target = event.target as HTMLSelectElement;
-      savePreference(target.value as PreferenceOption);
-    });
-  }
+  ) as HTMLSelectElement;
+  const statusElement = document.getElementById(CONSTANTS.ELEMENT_ID_STATUS_MESSAGE) as HTMLElement;
+  const versionElement = document.getElementById(
+    CONSTANTS.ELEMENT_ID_VERSION_NUMBER
+  ) as HTMLElement;
+
+  versionElement.textContent = `${CONSTANTS.VERSION_PREFIX}${chrome.runtime.getManifest().version}`;
+  selectElement.value = await getPreference();
+  selectElement.addEventListener('change', () => {
+    void savePreference(selectElement.value as PreferenceOption, statusElement);
+  });
 }
 
-function init(): void {
-  loadPreference();
-  displayVersion();
-  setupPreferenceChangeListener();
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
-} else {
-  init();
-}
+void init();
