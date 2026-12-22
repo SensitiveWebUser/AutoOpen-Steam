@@ -10,6 +10,7 @@
   --color-text-muted: #8f98a0;
   --color-text-footer: #5a6a7a;
   --color-text-success: #5c7e10;
+  --color-text-error: #ff7b7b;
   --color-accent: #66c0f4;
   --spacing-xs: 4px;
   --spacing-sm: 8px;
@@ -87,7 +88,9 @@ label {
   border: 1px solid var(--color-border-input);
   border-radius: var(--border-radius-sm);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .preference-select:hover {
@@ -95,8 +98,7 @@ label {
   border-color: var(--color-accent);
 }
 
-.preference-select:focus,
-.preference-select:focus-visible {
+.preference-select:focus {
   outline: var(--outline-width) solid var(--color-accent);
   outline-offset: var(--outline-offset);
   border-color: var(--color-accent);
@@ -143,6 +145,10 @@ label {
   font-weight: 500;
 }
 
+.status-message.error {
+  color: var(--color-text-error);
+}
+
 .status-message.show {
   animation: fadeInOut 2s ease-in-out;
 }
@@ -171,7 +177,13 @@ label {
   font-style: italic;
 }
 
-@media (prefers-contrast: high) {
+@media (prefers-contrast: more) {
+  :root {
+    --color-text-muted: #c7d5e0;
+    --color-text-footer: #c7d5e0;
+    --color-text-success: #a4d007;
+  }
+
   .preference-select {
     border-width: 2px;
   }
