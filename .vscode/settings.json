@@ -28,6 +28,5 @@
   "prettier.enable": true,
   "prettier.requireConfig": true,
   "eslint.enable": false,
-  "typescript.tsdk": "node_modules/typescript/lib",
-  "typescript.enablePromptUseWorkspaceTsdk": true
+  "oxc.configPath": "oxlint.json"
 }

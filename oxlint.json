@@ -1,8 +1,17 @@
 {
-    "rules": {
-        "typescript": "all",
-        "correctness": "all",
-        "suspicious": "all",
-        "perf": "all"
-    }
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": "error",
+    // The content script's init guard is deliberately named like this.
+    "no-underscore-dangle": ["error", { "allow": ["__autoOpenSteamInitialized"] }],
+    // Flags `export {}`, which src/global.d.ts needs to be treated as a module.
+    "unicorn/require-module-specifiers": "off"
+  }
 }
