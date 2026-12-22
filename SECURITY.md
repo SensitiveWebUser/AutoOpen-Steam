@@ -67,12 +67,11 @@ When using AutoOpen Steam:
 
 1. **Download from Official Sources**
    - Only download from our [GitHub Releases](https://github.com/SensitiveWebUser/AutoOpen-Steam/releases)
-   - Or from the Chrome Web Store / Edge Add-ons Store [if available](TBD)
    - Verify the integrity of downloaded files
 
 2. **Keep Updated**
    - Always use the latest version
-   - Enable automatic updates if available in your browser
+   - Extensions loaded from a release ZIP do not update automatically, so check the releases page for new versions
 
 3. **Review Permissions**
    - The extension only requests minimal permissions (storage)
@@ -87,7 +86,7 @@ AutoOpen Steam:
 - Does not collect any personal data
 - Does not track user behavior
 - Does not send any data to external servers
-- Only stores user preferences locally using `chrome.storage.sync`
+- Only stores your preference, using `chrome.storage.sync`; if browser sync is on, your browser syncs it through your browser account
 
 All code is open source and can be audited in our [GitHub repository](https://github.com/SensitiveWebUser/AutoOpen-Steam).
 

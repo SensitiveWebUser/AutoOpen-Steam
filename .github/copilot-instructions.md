@@ -1,103 +1,111 @@
 # AutoOpen Steam - AI Coding Agent Instructions
 
 ## Project Overview
-Chromium extension (Manifest V3) that adds "Open in Desktop App" button to Steam Workshop pages. TypeScript codebase using esbuild for bundling, pnpm for package management, automated versioning via git hooks, and GitHub Actions CI/CD.
+Chromium extension (Manifest V3) that adds "Open in Desktop App" button to Steam Workshop pages. TypeScript codebase using esbuild for bundling, Bun for package management and running scripts, automated versioning via git hooks, and GitHub Actions CI/CD.
 
 ## Architecture & Key Files
 
 ### Content Script Architecture (`src/content.ts`)
-- **IIFE Pattern**: Entire script wrapped in IIFE to prevent variable collisions in Steam's SPA environment
+- **No Handwritten IIFE**: esbuild emits the bundle as an IIFE, so the source is plain module code
 - **Initialization Guard**: `window.__autoOpenSteamInitialized` flag prevents duplicate initialization
-- **MutationObserver**: Watches DOM for Steam SPA navigation and re-injects button when needed
-- **URL Parsing**: Extracts workshop ID from `?id=` query parameter with regex validation (`/^\d+$/`)
+- **MutationObserver**: Watches the DOM and re-injects the button if it or the header is removed or replaced
+- **Button Placement**: First child of `.workshopItemDetailsHeader`
+- **URL Parsing**: Extracts workshop ID from `?id=` query parameter with regex validation (`/^\d+$/`); read again when the button is clicked
 - **Steam Protocol**: Uses `steam://url/CommunityFilePage/{ID}` to launch desktop app
 - **CONSTANTS Pattern**: All magic values extracted to top-level CONSTANTS object
 
 ### Popup Settings (`src/popup.ts`)
-- **PreferenceOption Type**: `'always' | 'disabled' | 'ask'` shared between content and popup
-- **Chrome Storage Sync**: Preferences in `chrome.storage.sync` for cross-device sync
+- **Saving**: Saves on change via `setPreference()` and shows a success or failure message
 - **Version Display**: Reads from `chrome.runtime.getManifest()` for UI display
-- **CONSTANTS Pattern**: Storage keys, DOM IDs, preference options all defined in CONSTANTS
+- **CONSTANTS Pattern**: DOM IDs, CSS classes and status messages defined in CONSTANTS
+
+### Preferences & Types (`src/preferences.ts`, `src/types.ts`)
+- **Storage Access**: `getPreference()`/`setPreference()` are the only code that touches `chrome.storage.sync` (cross-device sync)
+- **Fallback**: Missing or invalid values and read errors return `'ask'`
+- **PreferenceOption Type**: `'always' | 'disabled' | 'ask'` shared between content and popup
+- **Window Flag Type**: Declared in `src/global.d.ts`
 
 ### Build System (`build.ts`)
 - **Custom esbuild Pipeline**: Direct esbuild API usage (no bundler framework)
-- **Version Injection**: Reads `package.json` version and writes to `src/manifest.json` during build
+- **Version Injection**: Reads `package.json` version and writes it to `dist/manifest.json` during build
 - **Static File Copying**: Manually copies HTML, CSS, PNG icons from `src/` to `dist/`
-- **TypeScript**: Build script in TypeScript, executed via tsx
-- **Build Modes**: `--prod` (minified, no sourcemaps), `--watch` (dev mode), default (dev with sourcemaps)
+- **TypeScript**: Build script in TypeScript, executed directly by Bun
+- **Build Modes**: `--prod` (minified, no sourcemaps), `--watch` (dev mode, also re-copies static files on change), default (dev with sourcemaps)
 - **Single-Purpose Functions**: Clean architecture with parseArgs(), cleanDistDirectory(), copyStaticFiles(), etc.
 
 ## Development Workflow
 
 ### Commands (use these exact commands)
 ```bash
-pnpm run build          # Dev build with sourcemaps
-pnpm run build:prod     # Production build (minified, no sourcemaps)
-pnpm run watch          # Watch mode for development
-pnpm run lint           # oxlint (fast linter, all rules enabled)
-pnpm run format         # Prettier (formats TS, HTML, CSS only - excludes JSON)
-pnpm run format:check   # Check formatting without modifying files
-pnpm run clean          # Removes dist/ directory
-pnpm run package        # Create distribution ZIP (releases/autoopen-steam-v{VERSION}.zip)
+bun run build          # Dev build with sourcemaps
+bun run build:prod     # Production build (minified, no sourcemaps)
+bun run watch          # Watch mode for development
+bun run lint           # oxlint on src/, scripts/ and build.ts
+bun run typecheck      # tsc --noEmit (esbuild does not type-check)
+bun run format         # Prettier on src/ (TS, HTML, CSS), scripts/ and build.ts - excludes JSON
+bun run format:check   # Check formatting without modifying files
+bun run clean          # Removes dist/ directory
+bun run package        # Zip dist/ to releases/autoopen-steam-v{VERSION}.zip (run build:prod first)
 ```
 
 ### Pre-commit Hook Workflow (Critical)
 **Location**: `scripts/pre-commit.ts` (executed via husky `.husky/pre-commit`)
 
 **Execution Order**:
-1. Detects staged files via `git diff --cached --name-only`
-2. Runs `pnpm run lint` - blocks commit if linting fails
-3. Runs `pnpm run format:check` - blocks commit if formatting fails
-4. If non-version files changed: runs `pnpm run version:patch` and adds version files to commit
-5. If only version files changed: skips version bump
+1. Detects staged files via `git diff --cached --name-only --diff-filter=ACM` (deletions and renames are not counted)
+2. If only `package.json`, `src/manifest.json` or `bun.lock` are staged: skips the checks and the version bump
+3. Runs `bun run lint` - blocks commit if linting fails
+4. Runs `bun run format:check` - blocks commit if formatting fails (it does not fix formatting)
+5. Runs `bun run typecheck` - blocks commit if type checking fails
+6. Runs `bun run version:patch` and adds `package.json` and `src/manifest.json` to the commit
 
-**Note**: Hook is cross-platform Node.js implementation, not bash script
+**Note**: Hook is a cross-platform TypeScript script run by Bun, not a bash script
 
 ### Version Management (Automated)
-**Automatic**: Pre-commit hook bumps patch version on every commit with code changes
+**Automatic**: Pre-commit hook bumps patch version on every commit that includes more than version files or `bun.lock`
 **Manual Override**: Use these scripts for specific version bumps:
 ```bash
-pnpm run version:patch  # Bug fixes (1.0.0 -> 1.0.1)
-pnpm run version:minor  # New features (1.0.0 -> 1.1.0)
-pnpm run version:major  # Breaking changes (1.0.0 -> 2.0.0)
+bun run version:patch  # Bug fixes (1.0.0 -> 1.0.1)
+bun run version:minor  # New features (1.0.0 -> 1.1.0)
+bun run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 ```
-**Note**: Version scripts update both `package.json` and `src/manifest.json` via `scripts/version-bump.ts`
+**Note**: Version scripts update `package.json` with `bun pm version`, then `scripts/version-bump.ts` syncs `src/manifest.json`. Commit a manual bump on its own, or the hook adds a patch bump on top
 
 ### Release Process (Exact Steps)
 1. Make changes and commit (pre-commit hook auto-bumps version)
 2. Push to `main` branch
 3. GitHub Actions automatically:
-   - Runs quality checks via reusable `quality.yml` (lint, format check, build)
+   - Runs quality checks via reusable `quality.yml` (lint, format check, type check, build)
    - Packages extension as ZIP via `scripts/package.ts`
-   - Creates GitHub release with ZIP attached
-4. **Manual tag release**: Create tag `v{VERSION}` and push to trigger same process
+   - Creates GitHub release with ZIP attached, tagged `v{VERSION}` from `package.json`
+4. **Other triggers**: Pushing a `v*` tag or running the workflow manually starts the same process; the release tag still comes from `package.json`, so a pushed tag should match it
 
 ## Code Conventions
 
 ### Clean Code Pattern (Applied Throughout)
 - **CONSTANTS Objects**: All magic values (strings, numbers, selectors, messages) extracted to top-level CONSTANTS
-- **Example** (`src/content.ts`): `CONSTANTS.BUTTON_ID`, `CONSTANTS.STORAGE_KEY_PREFERENCE`, `CONSTANTS.STEAM_PROTOCOL_URL`
-- **Single-Purpose Functions**: Each function does one thing (e.g., `getWorkshopId()`, `createButton()`, `insertButtonIntoDOM()`)
-- **TypeScript Interfaces**: All data structures typed (`PackageJson`, `Manifest`, `PreferenceOption`)
+- **Example** (`src/content.ts`): `CONSTANTS.BUTTON_CLASS`, `CONSTANTS.SELECTOR_TARGET_CONTAINER`, `CONSTANTS.STEAM_PROTOCOL_URL`
+- **Single-Purpose Functions**: Each function does one thing (e.g., `getWorkshopId()`, `createButton()`, `keepButtonOnPage()`)
+- **TypeScript Interfaces**: All data structures typed (`Manifest`, `StorageSchema`, `PreferenceOption`)
 
 ### VSCode Configuration
 - **Settings**: `.vscode/settings.json` configures format-on-save for TS/JS/HTML/CSS only
 - **JSON Files**: Format-on-save disabled for JSON to prevent manifest/package.json auto-format conflicts
-- **Prettier**: Used for code formatting (TS, JS, HTML, CSS) - JSON explicitly excluded from format scripts
+- **Prettier**: Used for code formatting (TS, HTML, CSS) - JSON explicitly excluded from format scripts
 - **oxlint**: Used for linting (configured in `oxlint.json`)
 - **Recommended Extensions**: Prettier and oxc-vscode (see `.vscode/extensions.json`)
 
 ### TypeScript Strictness
-- **tsconfig.json**: All strict flags enabled (`noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`)
-- **Target**: ES2020 with DOM types
+- **tsconfig.json**: `strict` plus extra checks (`noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`)
+- **Target**: ES2023 with DOM types (esbuild separately targets Chrome 120)
 - **Module**: ESNext (esbuild handles bundling)
 
 ### Linting
-- **oxlint**: All rule categories enabled (`typescript`, `correctness`, `suspicious`, `perf`)
+- **oxlint**: `correctness`, `suspicious` and `perf` categories set to error, with the `typescript`, `unicorn` and `oxc` plugins
 - **No ESLint**: Project uses oxlint for speed
 
 ### Styling
-- **CSS Custom Properties**: All values (colors, spacing, transitions) defined in `:root` variables
+- **CSS Custom Properties**: Popup colors, spacing and transitions are `:root` variables in `src/popup.css`; button colors are variables on `.autoopen-steam-btn`
 - **Steam UI Matching**: Button styles in `src/content.css` mimic Steam's native blue buttons
 - **CSS Injection**: Content styles injected via `content_scripts.css` in manifest
 
@@ -105,15 +113,15 @@ pnpm run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 - **Manifest V3**: Uses `chrome.storage.sync` (not localStorage), `action` (not browser_action)
 - **Content Script Matches**: Only runs on `steamcommunity.com/sharedfiles/filedetails/*` and `workshop/filedetails/*`
 - **Permissions**: Only requests `storage` permission (minimal)
-- **run_at**: `document_idle` to ensure page is fully loaded before injection
+- **run_at**: `document_idle` so the DOM is ready before injection
 
 ## Testing & Validation
 - **No automated tests**: Manual testing workflow via "Load unpacked" in `chrome://extensions/`
 - **CI Workflows**:
-  - `quality.yml` - Reusable workflow for lint, format check, and build
-  - `ci.yml` - Runs quality checks on pushes to main/develop and PRs
+  - `quality.yml` - Reusable workflow for lint, format check, type check, and build
+  - `ci.yml` - Runs quality checks on pushes and PRs to main/develop
   - `release.yml` - Runs quality checks, then packages and creates GitHub release
-- **All workflows**: Lint + format check + production build must pass
+- **All workflows**: Lint + format check + type check + production build must pass
 - **Test on Real Pages**: Always test on actual Steam Workshop pages (e.g., Skyrim, CS2 workshop items)
 
 ## Common Tasks
@@ -122,8 +130,8 @@ pnpm run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 1. Implement in TypeScript (maintain strict type safety)
 2. Extract all magic values to CONSTANTS object
 3. Update `README.md` if user-facing
-4. Run `pnpm run format` before committing
-5. Ensure `pnpm run build:prod` succeeds
+4. Run `bun run format` and `bun run typecheck` before committing
+5. Ensure `bun run build:prod` succeeds
 6. Pre-commit hook will auto-bump version
 
 ### Modifying Build Process
@@ -133,9 +141,9 @@ pnpm run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 - Build script uses TypeScript with clean code patterns (CONSTANTS, single-purpose functions)
 
 ### Debugging Content Script
-- Add `console.log()` statements (sourcemaps enabled in dev mode)
+- Add `console.log()` statements (sourcemaps enabled in dev mode; production builds drop console calls)
 - Check browser console on Steam Workshop pages
-- Inspect `chrome.storage.sync` in DevTools → Application → Storage
+- Inspect `chrome.storage.sync` in the popup's DevTools → Application → Extension storage
 
 ### Icon Changes
 - Replace PNG files in `src/icons/` (sizes: 16, 32, 48, 128)
@@ -143,18 +151,18 @@ pnpm run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 - Build process copies PNG files directly to `dist/icons/`
 
 ## Dependencies & Tools
-- **Runtime**: Chrome 96+ (target in esbuild config)
-- **Build**: esbuild 0.25+, TypeScript 5.9+
-- **Scripts**: tsx 4+ for running TypeScript scripts
-- **Quality**: oxlint 1.25+, prettier 3.6+
-- **Package Manager**: pnpm 9+ (uses `pnpm-lock.yaml`)
+- **Runtime**: Chrome 120+ (esbuild target and `minimum_chrome_version` in the manifest)
+- **Build**: esbuild 0.28+, TypeScript 7.1+ (type checking only)
+- **Scripts**: Bun 1.5+ runs the TypeScript scripts directly
+- **Quality**: oxlint 1.99+, prettier 3.10+
+- **Package Manager**: Bun 1.5+ (uses `bun.lock`)
 - **Git Hooks**: husky 9+ (`.husky/pre-commit`)
-- **Types**: `@types/chrome` for extension APIs
+- **Types**: `@types/chrome` for extension APIs, `@types/node` for the build scripts
 
 ## Gotchas & Edge Cases
-- **Steam SPA Navigation**: Steam Workshop uses dynamic navigation - button re-injection needed via MutationObserver
+- **Button Re-injection**: Steam item pages are server-rendered with full navigations; the MutationObserver only covers the button or header being removed or replaced
 - **Single CSS Selector**: Button injection uses `.workshopItemDetailsHeader` as the target container for button placement
-- **Version Sync**: `build.ts` copies version from package.json → manifest.json **at build time** (not at version bump time)
+- **Version Sync**: `build.ts` writes the `package.json` version to `dist/manifest.json` at build time; `scripts/version-bump.ts` syncs `src/manifest.json` at version bump time
 - **JSON Formatting**: JSON files excluded from format scripts to prevent manifest corruption - manual editing only
-- **Pre-commit Hook**: Runs lint/format checks BEFORE version bump - commit blocked if checks fail
-- **Cross-Platform Scripts**: All scripts use Node.js APIs (not shell commands) for Windows/Linux/Mac compatibility
+- **Pre-commit Hook**: Runs lint/format/type checks BEFORE version bump - commit blocked if checks fail
+- **Cross-Platform Scripts**: Scripts use `node:` APIs, which Bun supports, for Windows/Linux/Mac compatibility; `scripts/package.ts` also needs `zip` on Linux/Mac and PowerShell on Windows
