@@ -11,7 +11,7 @@ We release patches for security vulnerabilities in the following versions:
 
 ## Reporting a Vulnerability
 
-We take the security of AutoOpen Steam seriously. If you believe you have found a security vulnerability, please report it to us as described below.
+We take the security of Auto Open Steam seriously. If you believe you have found a security vulnerability, please report it to us as described below.
 
 ### Please Do Not
 
@@ -63,14 +63,15 @@ The following are **out of scope**:
 
 ## Security Best Practices
 
-When using AutoOpen Steam:
+When using Auto Open Steam:
 
 1. **Download from Official Sources**
-   - Only download from our [GitHub Releases](https://github.com/SensitiveWebUser/AutoOpen-Steam/releases)
+   - Only install from the [Chrome Web Store](https://chromewebstore.google.com/detail/auto-open-steam/pbhpdfncdeokdbkkjcgfgibohfcngpcl) or our [GitHub Releases](https://github.com/SensitiveWebUser/AutoOpen-Steam/releases)
    - Verify the integrity of downloaded files
 
 2. **Keep Updated**
    - Always use the latest version
+   - The Chrome Web Store version updates automatically
    - Extensions loaded from a release ZIP do not update automatically, so check the releases page for new versions
 
 3. **Review Permissions**
@@ -82,7 +83,7 @@ When using AutoOpen Steam:
 
 ## Privacy
 
-AutoOpen Steam:
+Auto Open Steam:
 - Does not collect any personal data
 - Does not track user behavior
 - Does not send any data to external servers

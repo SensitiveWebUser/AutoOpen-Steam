@@ -51,7 +51,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: releases/*.zip
-          name: AutoOpen Steam v${{ steps.version.outputs.version }}
+          name: Auto Open Steam v${{ steps.version.outputs.version }}
           tag_name: v${{ steps.version.outputs.version }}
           draft: false
           prerelease: false

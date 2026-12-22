@@ -32,5 +32,8 @@ jobs:
       - name: Type check
         run: bun run typecheck
 
+      - name: Test
+        run: bun run test
+
       - name: Build production
         run: bun run build:prod

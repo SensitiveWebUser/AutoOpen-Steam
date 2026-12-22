@@ -1,4 +1,4 @@
-# AutoOpen Steam - AI Coding Agent Instructions
+# Auto Open Steam - AI Coding Agent Instructions
 
 ## Project Overview
 Chromium extension (Manifest V3) that adds "Open in Desktop App" button to Steam Workshop pages. TypeScript codebase using esbuild for bundling, Bun for package management and running scripts, automated versioning via git hooks, and GitHub Actions CI/CD.
@@ -9,7 +9,7 @@ Chromium extension (Manifest V3) that adds "Open in Desktop App" button to Steam
 - **No Handwritten IIFE**: esbuild emits the bundle as an IIFE, so the source is plain module code
 - **Initialization Guard**: `window.__autoOpenSteamInitialized` flag prevents duplicate initialization
 - **MutationObserver**: Watches the DOM and re-injects the button if it or the header is removed or replaced
-- **Button Placement**: First child of `.workshopItemDetailsHeader`
+- **Button Placement**: First child of `.workshopItemDetailsHeader`, else before `.workshopItemTitle` (guides), else floating in the corner
 - **URL Parsing**: Extracts workshop ID from `?id=` query parameter with regex validation (`/^\d+$/`); read again when the button is clicked
 - **Steam Protocol**: Uses `steam://url/CommunityFilePage/{ID}` to launch desktop app
 - **CONSTANTS Pattern**: All magic values extracted to top-level CONSTANTS object
@@ -20,7 +20,7 @@ Chromium extension (Manifest V3) that adds "Open in Desktop App" button to Steam
 - **CONSTANTS Pattern**: DOM IDs, CSS classes and status messages defined in CONSTANTS
 
 ### Preferences & Types (`src/preferences.ts`, `src/types.ts`)
-- **Storage Access**: `getPreference()`/`setPreference()` are the only code that touches `chrome.storage.sync` (cross-device sync)
+- **Storage Access**: `getPreference()`/`setPreference()`/`onPreferenceChanged()` are the only code that touches `chrome.storage.sync` (cross-device sync)
 - **Fallback**: Missing or invalid values and read errors return `'ask'`
 - **PreferenceOption Type**: `'always' | 'disabled' | 'ask'` shared between content and popup
 - **Window Flag Type**: Declared in `src/global.d.ts`
@@ -40,8 +40,9 @@ Chromium extension (Manifest V3) that adds "Open in Desktop App" button to Steam
 bun run build          # Dev build with sourcemaps
 bun run build:prod     # Production build (minified, no sourcemaps)
 bun run watch          # Watch mode for development
-bun run lint           # oxlint on src/, scripts/ and build.ts
+bun run lint           # oxlint on src/, scripts/, tests/ and build.ts
 bun run typecheck      # tsc --noEmit (esbuild does not type-check)
+bun run test           # Tests in tests/
 bun run format         # Prettier on src/ (TS, HTML, CSS), scripts/ and build.ts - excludes JSON
 bun run format:check   # Check formatting without modifying files
 bun run clean          # Removes dist/ directory
@@ -57,7 +58,8 @@ bun run package        # Zip dist/ to releases/autoopen-steam-v{VERSION}.zip (ru
 3. Runs `bun run lint` - blocks commit if linting fails
 4. Runs `bun run format:check` - blocks commit if formatting fails (it does not fix formatting)
 5. Runs `bun run typecheck` - blocks commit if type checking fails
-6. Runs `bun run version:patch` and adds `package.json` and `src/manifest.json` to the commit
+6. Runs `bun run test` - blocks commit if a test fails
+7. Runs `bun run version:patch` and adds `package.json` and `src/manifest.json` to the commit
 
 **Note**: Hook is a cross-platform TypeScript script run by Bun, not a bash script
 
@@ -75,7 +77,7 @@ bun run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 1. Make changes and commit (pre-commit hook auto-bumps version)
 2. Push to `main` branch
 3. GitHub Actions automatically:
-   - Runs quality checks via reusable `quality.yml` (lint, format check, type check, build)
+   - Runs quality checks via reusable `quality.yml` (lint, format check, type check, tests, build)
    - Packages extension as ZIP via `scripts/package.ts`
    - Creates GitHub release with ZIP attached, tagged `v{VERSION}` from `package.json`
 4. **Other triggers**: Pushing a `v*` tag or running the workflow manually starts the same process; the release tag still comes from `package.json`, so a pushed tag should match it
@@ -111,17 +113,18 @@ bun run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 
 ### Chrome Extension Patterns
 - **Manifest V3**: Uses `chrome.storage.sync` (not localStorage), `action` (not browser_action)
-- **Content Script Matches**: Only runs on `steamcommunity.com/sharedfiles/filedetails/*` and `workshop/filedetails/*`
+- **Content Script Matches**: Only runs on `steamcommunity.com/sharedfiles/filedetails*` and `workshop/filedetails*`
 - **Permissions**: Only requests `storage` permission (minimal)
 - **run_at**: `document_idle` so the DOM is ready before injection
 
 ## Testing & Validation
-- **No automated tests**: Manual testing workflow via "Load unpacked" in `chrome://extensions/`
+- **Automated tests**: `tests/` bundles the real source and runs it in jsdom with a fake `chrome` API and made-up page samples
+- **Manual testing**: Via "Load unpacked" in `chrome://extensions/`; the only way to check that `steam://` links open
 - **CI Workflows**:
-  - `quality.yml` - Reusable workflow for lint, format check, type check, and build
+  - `quality.yml` - Reusable workflow for lint, format check, type check, tests, and build
   - `ci.yml` - Runs quality checks on pushes and PRs to main/develop
   - `release.yml` - Runs quality checks, then packages and creates GitHub release
-- **All workflows**: Lint + format check + type check + production build must pass
+- **All workflows**: Lint + format check + type check + tests + production build must pass
 - **Test on Real Pages**: Always test on actual Steam Workshop pages (e.g., Skyrim, CS2 workshop items)
 
 ## Common Tasks
@@ -130,7 +133,7 @@ bun run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 1. Implement in TypeScript (maintain strict type safety)
 2. Extract all magic values to CONSTANTS object
 3. Update `README.md` if user-facing
-4. Run `bun run format` and `bun run typecheck` before committing
+4. Run `bun run format`, `bun run typecheck` and `bun run test` before committing
 5. Ensure `bun run build:prod` succeeds
 6. Pre-commit hook will auto-bump version
 
@@ -161,8 +164,8 @@ bun run version:major  # Breaking changes (1.0.0 -> 2.0.0)
 
 ## Gotchas & Edge Cases
 - **Button Re-injection**: Steam item pages are server-rendered with full navigations; the MutationObserver only covers the button or header being removed or replaced
-- **Single CSS Selector**: Button injection uses `.workshopItemDetailsHeader` as the target container for button placement
+- **Item Tabs**: Discussions, comments and change notes carry the ID in the path, not in `?id=`
 - **Version Sync**: `build.ts` writes the `package.json` version to `dist/manifest.json` at build time; `scripts/version-bump.ts` syncs `src/manifest.json` at version bump time
 - **JSON Formatting**: JSON files excluded from format scripts to prevent manifest corruption - manual editing only
-- **Pre-commit Hook**: Runs lint/format/type checks BEFORE version bump - commit blocked if checks fail
+- **Pre-commit Hook**: Runs lint/format/type checks and tests BEFORE version bump - commit blocked if checks fail
 - **Cross-Platform Scripts**: Scripts use `node:` APIs, which Bun supports, for Windows/Linux/Mac compatibility; `scripts/package.ts` also needs `zip` on Linux/Mac and PowerShell on Windows

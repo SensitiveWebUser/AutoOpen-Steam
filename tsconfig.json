@@ -4,7 +4,7 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["chrome", "node"],
+    "types": ["chrome", "node", "bun"],
     "noEmit": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
@@ -16,5 +16,5 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/**/*", "scripts/**/*", "build.ts"]
+  "include": ["src/**/*", "scripts/**/*", "tests/**/*", "build.ts"]
 }

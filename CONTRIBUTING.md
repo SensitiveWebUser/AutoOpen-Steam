@@ -1,6 +1,6 @@
-# Contributing to AutoOpen Steam
+# Contributing to Auto Open Steam
 
-First off, thank you for considering contributing to AutoOpen Steam! It's people like you that make this extension better for everyone.
+First off, thank you for considering contributing to Auto Open Steam! It's people like you that make this extension better for everyone.
 
 ## Code of Conduct
 
@@ -40,9 +40,10 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
    bun run lint
    bun run format
    bun run typecheck
+   bun run test
    bun run build:prod
    ```
-6. **Commit your changes** (the pre-commit hook checks lint, formatting and types, then bumps the patch version)
+6. **Commit your changes** (the pre-commit hook checks lint, formatting, types and tests, then bumps the patch version)
 7. **Push to your fork** and submit a pull request
 
 ## Development Setup
@@ -98,7 +99,7 @@ bun run watch
 
 - **Linting**: Code is linted with oxlint (correctness, suspicious and perf rules as errors)
 - **Formatting**: Code is formatted with Prettier
-- **Pre-commit hooks**: Automatically run lint, format and type checks
+- **Pre-commit hooks**: Automatically run lint, format and type checks and the tests
 - **No magic values**: Extract constants to CONSTANTS objects
 - **Clean code principles**: DRY, SOLID, KISS
 
@@ -192,7 +193,8 @@ All PRs must pass:
 1. **Lint**: `bun run lint` (oxlint)
 2. **Format**: `bun run format:check` (prettier)
 3. **Types**: `bun run typecheck` (tsc)
-4. **Build**: `bun run build:prod` (production build)
+4. **Tests**: `bun run test` (bun test)
+5. **Build**: `bun run build:prod` (production build)
 
 CI checks all of these. The pre-commit hook checks everything except the build.
 

@@ -14,6 +14,7 @@ const COMMANDS = {
   LINT: 'bun run lint',
   FORMAT_CHECK: 'bun run format:check',
   TYPECHECK: 'bun run typecheck',
+  TEST: 'bun run test',
   BUMP_PATCH: 'bun run version:patch',
   STAGE_VERSION_FILES: `git add ${CONSTANTS.VERSION_FILES.join(' ')}`,
 } as const;
@@ -21,13 +22,15 @@ const COMMANDS = {
 const MESSAGES = {
   LINTING: '🔍 Running lint...',
   FORMATTING: '✨ Running format check...',
-  TYPECHECKING: '🧪 Running type check...',
+  TYPECHECKING: '🔎 Running type check...',
+  TESTING: '🧪 Running tests...',
   BUMPING: '📦 Changes detected, bumping patch version...',
   SUCCESS: '✅ Version bumped and added to commit',
   NO_CHANGES: '⏭️  No changes detected (version files only), skipping version bump',
   LINT_FAILED: '❌ Lint failed. Fix errors before committing.',
   FORMAT_FAILED: '❌ Format check failed. Run "bun run format" to fix.',
   TYPECHECK_FAILED: '❌ Type check failed. Fix errors before committing.',
+  TEST_FAILED: '❌ Tests failed. Fix them before committing.',
 } as const;
 
 function getStagedFiles(): string[] {
@@ -76,6 +79,7 @@ function preCommitHook(): void {
   runCheck(COMMANDS.LINT, MESSAGES.LINTING, MESSAGES.LINT_FAILED);
   runCheck(COMMANDS.FORMAT_CHECK, MESSAGES.FORMATTING, MESSAGES.FORMAT_FAILED);
   runCheck(COMMANDS.TYPECHECK, MESSAGES.TYPECHECKING, MESSAGES.TYPECHECK_FAILED);
+  runCheck(COMMANDS.TEST, MESSAGES.TESTING, MESSAGES.TEST_FAILED);
   bumpVersion();
 }
 

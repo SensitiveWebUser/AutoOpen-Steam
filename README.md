@@ -1,4 +1,4 @@
-# AutoOpen Steam
+# Auto Open Steam
 
 [![CI](https://github.com/SensitiveWebUser/AutoOpen-Steam/actions/workflows/ci.yml/badge.svg)](https://github.com/SensitiveWebUser/AutoOpen-Steam/actions/workflows/ci.yml)
 [![Release](https://github.com/SensitiveWebUser/AutoOpen-Steam/actions/workflows/release.yml/badge.svg)](https://github.com/SensitiveWebUser/AutoOpen-Steam/actions/workflows/release.yml)
@@ -20,7 +20,11 @@ A lightweight Chromium extension that adds an "Open in Desktop App" button to St
 
 ## Installation
 
-### From Release (Recommended)
+### From the Chrome Web Store (Recommended)
+
+Install [Auto Open Steam](https://chromewebstore.google.com/detail/auto-open-steam/pbhpdfncdeokdbkkjcgfgibohfcngpcl) in Chrome, Brave, Edge or another Chromium browser.
+
+### From Release
 
 1. Download the latest `autoopen-steam-v*.zip` from [Releases](../../releases)
 2. Extract the ZIP file
@@ -76,6 +80,7 @@ A lightweight Chromium extension that adds an "Open in Desktop App" button to St
 - `bun run watch` - Watch mode for development
 - `bun run lint` - Run oxlint
 - `bun run typecheck` - Type-check with TypeScript
+- `bun run test` - Run the tests
 - `bun run format` - Format code with prettier
 - `bun run format:check` - Check code formatting
 - `bun run clean` - Clean dist directory
@@ -84,7 +89,7 @@ A lightweight Chromium extension that adds an "Open in Desktop App" button to St
 ### Version Management
 
 **Automatic versioning** via pre-commit hook:
-- The hook runs lint, format and type checks, and blocks the commit if one fails
+- The hook runs lint, format and type checks and the tests, and blocks the commit if one fails
 - If they pass, it bumps the patch version
 - The new version is synced to `src/manifest.json`, and both version files are added to the commit
 - Checks and bump are skipped if only `package.json`, `src/manifest.json` or `bun.lock` are staged, or if the commit only deletes or renames files
@@ -128,6 +133,8 @@ src/
     ├── icon128.png
     └── StoreIcons/     # Store images (not included in the build)
 
+tests/                  # Automated tests
+
 scripts/
 ├── package.ts          # Packaging script for distribution
 ├── pre-commit.ts       # Pre-commit checks and version bump
@@ -170,7 +177,7 @@ The extension uses the `steam://url/CommunityFilePage/[ID]` protocol to open wor
 
 ## License
 
-[MIT](LICENSE) © 2025 AutoOpen Steam Contributors
+[MIT](LICENSE) © 2025 Auto Open Steam Contributors
 
 ## Contributing
 
