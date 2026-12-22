@@ -8,8 +8,8 @@
   --color-text-primary: #ffffff;
   --color-text-secondary: #c7d5e0;
   --color-text-muted: #8f98a0;
-  --color-text-footer: #5a6a7a;
-  --color-text-success: #5c7e10;
+  --color-text-footer: #8f98a0;
+  --color-text-success: #a4d007;
   --color-text-error: #ff7b7b;
   --color-accent: #66c0f4;
   --spacing-xs: 4px;
@@ -181,7 +181,6 @@ label {
   :root {
     --color-text-muted: #c7d5e0;
     --color-text-footer: #c7d5e0;
-    --color-text-success: #a4d007;
   }
 
   .preference-select {

@@ -26,8 +26,8 @@
   "content_scripts": [
     {
       "matches": [
-        "*://steamcommunity.com/sharedfiles/filedetails/*",
-        "*://steamcommunity.com/workshop/filedetails/*"
+        "*://steamcommunity.com/sharedfiles/filedetails*",
+        "*://steamcommunity.com/workshop/filedetails*"
       ],
       "js": [
         "content.js"

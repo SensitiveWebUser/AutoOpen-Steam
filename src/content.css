@@ -61,3 +61,12 @@
   outline: 2px solid var(--autoopen-steam-blue-light);
   outline-offset: 2px;
 }
+
+.autoopen-steam-floating {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  margin: 0;
+  padding: 0;
+}
